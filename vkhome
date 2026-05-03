@@ -1,0 +1,4 @@
+# While inside the vkhome folder
+git add .
+git commit -m "Adding vkhome script"
+git push origin main
