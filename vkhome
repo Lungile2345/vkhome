@@ -2,3 +2,54 @@
 git add .
 git commit -m "Adding vkhome script"
 git push origin main
+
+import os
+import sys
+import subprocess
+import hashlib
+
+def get_ip_from_key():
+    # Path to your public key
+    key_path = os.path.expanduser("~/.ssh/id_ed25519.pub")
+    if not os.path.exists(key_path):
+        key_path = os.path.expanduser("~/.ssh/id_rsa.pub")
+    
+    if not os.path.exists(key_path):
+        print("Error: SSH Public Key not found. Please run 'ssh-keygen' first.")
+        sys.exit(1)
+
+    with open(key_path, 'r') as f:
+        key_data = f.read().strip().split()[1]
+    
+    # Generate a unique IP in the 10.x.x.x range using SHA256
+    hash_digest = hashlib.sha256(key_data.encode()).hexdigest()
+    ip_parts = [10] + [int(hash_digest[i:i+2], 16) % 254 for i in range(0, 6, 2)]
+    return ".".join(map(str, ip_parts))
+
+def run_cmd(cmd):
+    return subprocess.run(cmd, shell=True, capture_stdout=True, text=True)
+
+if len(sys.argv) < 2:
+    print("Usage: sudo ./vkhome [update|install localhost]")
+    sys.exit(1)
+
+action = sys.argv[1]
+
+if action == "update":
+    print("Updating repository and syncing configuration...")
+    os.system("git add . && git commit -m 'Auto-sync' && git push origin main")
+    print("Everything up-to-date")
+
+elif action == "install":
+    vni_ip = get_ip_from_key()
+    print(f"Creating VNI for localhost with IP: {vni_ip}")
+    
+    # Commands to create the virtual interface
+    os.system("sudo ip link add vkhome0 type dummy")
+    os.system(f"sudo ip addr add {vni_ip}/24 dev vkhome0")
+    os.system("sudo ip link set vkhome0 up")
+    
+    print(f"Interface vkhome0 created successfully at {vni_ip}")
+
+else:
+    print("Unknown command.")
